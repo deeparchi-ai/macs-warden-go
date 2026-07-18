@@ -203,3 +203,35 @@ func TestPolicyEngine_Execute(t *testing.T) {
 		t.Errorf("expected 'executed: log', got %q", results[0])
 	}
 }
+
+func TestPolicyEngine_StringCondition(t *testing.T) {
+	pe := NewPolicyEngine()
+	pe.AddPolicy(Policy{Name: "yellow", Condition: "regulator.level == YELLOW", Actions: []string{"notify_owner"}})
+	pe.AddPolicy(Policy{Name: "red", Condition: "regulator.level == RED", Actions: []string{"suspend_l2_l3"}})
+	pe.AddPolicy(Policy{Name: "black", Condition: "regulator.level == BLACK", Actions: []string{"allow_l1_only"}})
+
+	tests := []struct {
+		level    string
+		expected string
+	}{
+		{"GREEN", ""},
+		{"YELLOW", "yellow"},
+		{"RED", "red"},
+		{"BLACK", "black"},
+	}
+
+	for _, tc := range tests {
+		triggered := pe.Evaluate(map[string]interface{}{"regulator.level": tc.level})
+		if tc.expected == "" {
+			if len(triggered) != 0 {
+				t.Errorf("level=%s: expected no trigger, got %d", tc.level, len(triggered))
+			}
+		} else {
+			if len(triggered) != 1 {
+				t.Errorf("level=%s: expected 1 trigger, got %d", tc.level, len(triggered))
+			} else if triggered[0].Name != tc.expected {
+				t.Errorf("level=%s: got %s, want %s", tc.level, triggered[0].Name, tc.expected)
+			}
+		}
+	}
+}

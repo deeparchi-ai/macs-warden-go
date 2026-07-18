@@ -44,9 +44,10 @@ func (pe *PolicyEngine) Evaluate(state map[string]interface{}) []Policy {
 // Condition DSL grammar (simplified):
 //   "agent.failures(<duration>) <op> <number>"
 //   "xval.active_models == <number>"
-//   "regulator.level == <level>"
+//   "regulator.level == <level>"         (string equality)
+//   "regulator.token.pct > <percent>"    (numeric)
 //
-// Op values: >=, >, ==, <=, <
+// Op values: >=, >, ==, <=, <, !=
 //
 // Returns true if the condition matches the given state.
 func (pe *PolicyEngine) matchCondition(condition string, state map[string]interface{}) bool {
@@ -68,6 +69,19 @@ func (pe *PolicyEngine) matchCondition(condition string, state map[string]interf
 		return false
 	}
 
+	// String comparison (== and != only).
+	if strVal, ok := currentVal.(string); ok {
+		switch op {
+		case "==":
+			return strVal == thresholdStr
+		case "!=":
+			return strVal != thresholdStr
+		default:
+			return false
+		}
+	}
+
+	// Numeric comparison.
 	var current float64
 	switch v := currentVal.(type) {
 	case int:
@@ -94,6 +108,8 @@ func (pe *PolicyEngine) matchCondition(condition string, state map[string]interf
 		return current < threshold
 	case "==":
 		return current == threshold
+	case "!=":
+		return current != threshold
 	default:
 		return false
 	}
